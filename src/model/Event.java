@@ -45,38 +45,42 @@ public class Event {
 
     public void setName(String name) {
         if (name == null || name.trim().isEmpty()) {
-            throw new IllegalArgumentException("Event name cannot be blank!");
+            throw new IllegalArgumentException("Event name cannot be blank. Please provide a descriptive event title.");
         }
         this.name = name.trim();
     }
 
     public void setDate(LocalDate date) {
         if (date == null) {
-            throw new IllegalArgumentException("Event date cannot be null!");
+            throw new IllegalArgumentException("Event date is required. Please enter a valid date in YYYY-MM-DD format.");
         }
         if (date.isBefore(LocalDate.now())) {
-            throw new IllegalArgumentException("Event date cannot be in the past!");
+            throw new IllegalArgumentException(
+                    "Event date (" + date + ") cannot be in the past. Choose today (" + LocalDate.now() + ") or a future date."
+            );
         }
         this.date = date;
     }
 
     public void setVenue(String venue) {
         if (venue == null || venue.trim().isEmpty()) {
-            throw new IllegalArgumentException("Venue cannot be blank!");
+            throw new IllegalArgumentException("Venue cannot be blank. Please specify where the event will take place.");
         }
         this.venue = venue.trim();
     }
 
     public void setCapacity(int capacity) {
         if (capacity <= 0) {
-            throw new IllegalArgumentException("Capacity must be greater than zero!");
+            throw new IllegalArgumentException(
+                    "Event capacity must be at least 1 (received: " + capacity + ")."
+            );
         }
         this.capacity = capacity;
     }
 
     public void setStatus(EventStatus status) {
         if (status == null) {
-            throw new IllegalArgumentException("Event status cannot be null!");
+            throw new IllegalArgumentException("Event status cannot be null.");
         }
         this.status = status;
     }
@@ -94,6 +98,6 @@ public class Event {
 
     @Override
     public String toString() {
-        return eventId + " - " + name + " (" + date + ")";
+        return "#" + eventId + " - " + name + " (" + date + " @ " + venue + ")";
     }
 }

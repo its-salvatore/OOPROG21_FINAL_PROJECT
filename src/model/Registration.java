@@ -12,10 +12,10 @@ public class Registration {
 
     public Registration(String referenceNumber, Event event, Participant participant) {
         if (referenceNumber == null || referenceNumber.trim().isEmpty()) {
-            throw new IllegalArgumentException("Reference number cannot be blank!");
+            throw new IllegalArgumentException("Ticket reference number cannot be blank.");
         }
         if (event == null || participant == null) {
-            throw new IllegalArgumentException("Event and participant cannot be null!");
+            throw new IllegalArgumentException("Both an event and a participant are required to create a registration.");
         }
 
         this.referenceNumber = referenceNumber.trim();
@@ -46,15 +46,21 @@ public class Registration {
     }
 
     public void markAttended() {
-        if (status != RegistrationStatus.REGISTERED) {
-            throw new IllegalStateException("Only registered participants can be marked as attended!");
+        if (status == RegistrationStatus.ATTENDED) {
+            throw new IllegalStateException("Ticket '" + referenceNumber + "' is already marked as ATTENDED.");
+        }
+        if (status == RegistrationStatus.CANCELLED) {
+            throw new IllegalStateException("Cannot mark ticket '" + referenceNumber + "' as attended because it was CANCELLED.");
         }
         status = RegistrationStatus.ATTENDED;
     }
 
     public void cancel() {
-        if (status != RegistrationStatus.REGISTERED) {
-            throw new IllegalStateException("Only active registrations can be cancelled!");
+        if (status == RegistrationStatus.CANCELLED) {
+            throw new IllegalStateException("Ticket '" + referenceNumber + "' is already CANCELLED.");
+        }
+        if (status == RegistrationStatus.ATTENDED) {
+            throw new IllegalStateException("Cannot cancel ticket '" + referenceNumber + "' because attendance has already been recorded.");
         }
         status = RegistrationStatus.CANCELLED;
     }
@@ -65,6 +71,6 @@ public class Registration {
 
     @Override
     public String toString() {
-        return referenceNumber + " - " + participant.getName() + " - " + status;
+        return referenceNumber + " - " + participant.getName() + " [" + status + "]";
     }
 }

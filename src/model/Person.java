@@ -19,16 +19,22 @@ public abstract class Person {
 
     public void setName(String name) {
         if (name == null || name.trim().isEmpty()) {
-            throw new IllegalArgumentException("Name cannot be blank!");
+            throw new IllegalArgumentException("Full name cannot be blank. Please enter the participant's name.");
         }
         this.name = name.trim();
     }
 
     public void setEmail(String email) {
-        if (email == null || !email.trim().matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
-            throw new IllegalArgumentException("Provided email is invalid. Please enter a valid email address!");
+        if (email == null || email.trim().isEmpty()) {
+            throw new IllegalArgumentException("Email address cannot be blank. Please enter a valid email (e.g., name@example.com).");
         }
-        this.email = email.trim().toLowerCase();
+        String normalized = email.trim().toLowerCase();
+        if (!normalized.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            throw new IllegalArgumentException(
+                    "Invalid email address '" + email.trim() + "'. Please use a valid format like name@example.com."
+            );
+        }
+        this.email = normalized;
     }
 
     public abstract String getRole();

@@ -1,12 +1,6 @@
 package service;
 
-import model.DuplicateRegistrationException;
-import model.Event;
-import model.EventFullException;
-import model.EventStatus;
-import model.Participant;
-import model.Registration;
-import model.RegistrationStatus;
+import model.*;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -41,8 +35,10 @@ public class EventManager {
 
         for (Event event : events) {
             if (q.isEmpty()
+                    || String.valueOf(event.getEventId()).contains(q)
                     || event.getName().toLowerCase().contains(q)
-                    || event.getVenue().toLowerCase().contains(q)) {
+                    || event.getVenue().toLowerCase().contains(q)
+                    || event.getStatus().name().toLowerCase().contains(q)) {
                 result.add(event);
             }
         }
@@ -52,12 +48,15 @@ public class EventManager {
     public void updateEvent(int eventId, String name, LocalDate date, String venue, int capacity) {
         Event event = getEvent(eventId);
         if (event == null) {
-            throw new IllegalArgumentException("Event not found!");
+            throw new IllegalArgumentException("Event with ID #" + eventId + " was not found.");
         }
 
         int registeredCount = getActiveRegistrationCount(eventId);
         if (capacity < registeredCount) {
-            throw new IllegalArgumentException("Capacity cannot be lower than the current registrations!");
+            throw new IllegalArgumentException(
+                    "Cannot set capacity to " + capacity + " because there are already "
+                            + registeredCount + " active/attended registration(s) for this event."
+            );
         }
 
         event.updateDetails(name, date, venue, capacity);
@@ -66,12 +65,14 @@ public class EventManager {
     public void deleteEvent(int eventId) {
         Event event = getEvent(eventId);
         if (event == null) {
-            throw new IllegalArgumentException("Event not found!");
+            throw new IllegalArgumentException("Event with ID #" + eventId + " was not found.");
         }
 
         for (Registration registration : registrations) {
             if (registration.getEvent().getEventId() == eventId) {
-                throw new IllegalStateException("Cannot delete an event with registration history!");
+                throw new IllegalStateException(
+                        "Cannot delete '" + event.getName() + "' because it has existing registration records. Consider closing or cancelling it instead."
+                );
             }
         }
         events.remove(event);
@@ -80,7 +81,10 @@ public class EventManager {
     public void setEventStatus(int eventId, EventStatus status) {
         Event event = getEvent(eventId);
         if (event == null) {
-            throw new IllegalArgumentException("Event not found!");
+            throw new IllegalArgumentException("Event with ID #" + eventId + " was not found.");
+        }
+        if (status == null) {
+            throw new IllegalArgumentException("Target event status cannot be null.");
         }
         event.setStatus(status);
     }
@@ -90,11 +94,13 @@ public class EventManager {
 
         Event event = getEvent(eventId);
         if (event == null) {
-            throw new IllegalArgumentException("Event not found!");
+            throw new IllegalArgumentException("Selected event (ID #" + eventId + ") was not found.");
         }
 
         if (!event.isOpen()) {
-            throw new IllegalStateException("This event is not open for registration!");
+            throw new IllegalStateException(
+                    "Registration failed: '" + event.getName() + "' is currently " + event.getStatus() + " (must be OPEN)."
+            );
         }
 
         Participant participant = new Participant(name, email, contactNumber);
@@ -103,12 +109,20 @@ public class EventManager {
             if (registration.getEvent().getEventId() == eventId
                     && registration.getParticipant().getEmail().equalsIgnoreCase(participant.getEmail())
                     && registration.getStatus() != RegistrationStatus.CANCELLED) {
-                throw new DuplicateRegistrationException("Participant is already registered for this event!");
+                throw new DuplicateRegistrationException(
+                        "Duplicate registration: '" + participant.getEmail()
+                                + "' already has an active registration (" + registration.getReferenceNumber()
+                                + ") for '" + event.getName() + "'."
+                );
             }
         }
 
-        if (getActiveRegistrationCount(eventId) >= event.getCapacity()) {
-            throw new EventFullException("This event has reached its maximum capacity!");
+        int activeCount = getActiveRegistrationCount(eventId);
+        if (activeCount >= event.getCapacity()) {
+            throw new EventFullException(
+                    "Registration failed: '" + event.getName() + "' is full ("
+                            + activeCount + "/" + event.getCapacity() + " slots occupied)."
+            );
         }
 
         String reference = "TKT-" + nextReferenceNumber++;
@@ -127,9 +141,16 @@ public class EventManager {
         for (Registration registration : registrations) {
             String name = registration.getParticipant().getName().toLowerCase();
             String email = registration.getParticipant().getEmail().toLowerCase();
+            String contact = registration.getParticipant().getContactNumber().toLowerCase();
             String reference = registration.getReferenceNumber().toLowerCase();
+            String eventName = registration.getEvent().getName().toLowerCase();
 
-            if (q.isEmpty() || name.contains(q) || email.contains(q) || reference.contains(q)) {
+            if (q.isEmpty()
+                    || name.contains(q)
+                    || email.contains(q)
+                    || contact.contains(q)
+                    || reference.contains(q)
+                    || eventName.contains(q)) {
                 result.add(registration);
             }
         }
@@ -137,11 +158,12 @@ public class EventManager {
     }
 
     public Registration findRegistration(String referenceNumber) {
-        if (referenceNumber == null) {
+        if (referenceNumber == null || referenceNumber.trim().isEmpty()) {
             return null;
         }
+        String target = referenceNumber.trim();
         for (Registration registration : registrations) {
-            if (registration.getReferenceNumber().equalsIgnoreCase(referenceNumber.trim())) {
+            if (registration.getReferenceNumber().equalsIgnoreCase(target)) {
                 return registration;
             }
         }
@@ -151,7 +173,7 @@ public class EventManager {
     public void cancelRegistration(String referenceNumber) {
         Registration registration = findRegistration(referenceNumber);
         if (registration == null) {
-            throw new IllegalArgumentException("Registration not found!");
+            throw new IllegalArgumentException("Registration ticket '" + referenceNumber + "' was not found.");
         }
         registration.cancel();
     }
@@ -159,10 +181,13 @@ public class EventManager {
     public void markAttendance(String referenceNumber) {
         Registration registration = findRegistration(referenceNumber);
         if (registration == null) {
-            throw new IllegalArgumentException("Registration not found!");
+            throw new IllegalArgumentException("Registration ticket '" + referenceNumber + "' was not found.");
         }
         if (registration.getEvent().getStatus() == EventStatus.CANCELLED) {
-            throw new IllegalStateException("Cannot record attendance for a cancelled event!");
+            throw new IllegalStateException(
+                    "Cannot mark attendance for ticket '" + referenceNumber
+                            + "' because event '" + registration.getEvent().getName() + "' is CANCELLED."
+            );
         }
         registration.markAttended();
     }
@@ -176,6 +201,14 @@ public class EventManager {
             }
         }
         return count;
+    }
+
+    public int getRemainingCapacity(int eventId) {
+        Event event = getEvent(eventId);
+        if (event == null) {
+            throw new IllegalArgumentException("Event with ID #" + eventId + " was not found.");
+        }
+        return Math.max(0, event.getCapacity() - getActiveRegistrationCount(eventId));
     }
 
     public int getTotalEvents() {
